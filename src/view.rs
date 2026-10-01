@@ -44,7 +44,7 @@ pub fn home(lunches: &[Lunch]) -> Markup {
                             }
                             @for lunch in lunches {
                                 tr {
-                                    td { (lunch.name) }
+                                    td title=(lunch.name) { (lunch.name) }
                                     td.num { (rating(lunch.ole_magnus)) }
                                     td.num { (rating(lunch.mathias)) }
                                     td.num { (rating(lunch.sander)) }
