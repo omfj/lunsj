@@ -88,6 +88,7 @@ pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
                sander,
                date AS "date!"
            FROM lunch
+           WHERE NOT is_deleted
            ORDER BY date DESC, id DESC"#,
     )
     .fetch_all(&state.pool)
@@ -130,7 +131,7 @@ pub async fn delete_lunch(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Redirect, AppError> {
-    sqlx::query!("DELETE FROM lunch WHERE id = ?", id)
+    sqlx::query!("UPDATE lunch SET is_deleted = TRUE WHERE id = ?", id)
         .execute(&state.pool)
         .await?;
 
