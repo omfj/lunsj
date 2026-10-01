@@ -1,0 +1,22 @@
+[tasks.check]
+description = "Check code formatting and linting"
+run = """
+cargo clippy --all-targets --all-features -- -D warnings
+cargo fmt --all -- --check
+cargo sqlx prepare --check
+"""
+
+[tasks."db:generate"]
+description = "Generate database schema and migrations"
+usage = '''
+arg "<description>" help="Description of the migration"
+'''
+run = "sqlx migrate add ${usage_description}"
+
+[tasks."db:setup"]
+description = "Create the database and run all migrations"
+run = "sqlx database setup"
+
+[tasks."db:prepare"]
+description = "Regenerate the offline query data in .sqlx"
+run = "cargo sqlx prepare"

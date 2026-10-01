@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO lunch (name, ole_magnus, mathias, sander, date)\n         VALUES (?, ?, ?, ?, date('now', 'localtime'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6f058f1bab0cf8511e3a9c2cf97e396c05647f2ee2a0019b2f62a056b7cf46a0"
+}

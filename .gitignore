@@ -1,0 +1,9 @@
+# build
+/target
+
+# enviornment 
+.env*
+!.env.example
+
+# database
+*.db*

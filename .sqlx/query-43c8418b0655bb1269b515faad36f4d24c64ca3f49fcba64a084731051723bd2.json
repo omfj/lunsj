@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n               id AS \"id!\",\n               name AS \"name!\",\n               ole_magnus,\n               mathias,\n               sander,\n               date AS \"date!\"\n           FROM lunch\n           ORDER BY date DESC, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "ole_magnus",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "ole_magnus"
+          }
+        }
+      },
+      {
+        "name": "mathias",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "mathias"
+          }
+        }
+      },
+      {
+        "name": "sander",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "sander"
+          }
+        }
+      },
+      {
+        "name": "date!",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "43c8418b0655bb1269b515faad36f4d24c64ca3f49fcba64a084731051723bd2"
+}
