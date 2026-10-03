@@ -1,5 +1,8 @@
 //! HTTP route handlers.
 
+use std::fmt::Display;
+use std::str::FromStr;
+
 use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -18,6 +21,7 @@ pub struct Lunch {
     pub ole_magnus: Option<i64>,
     pub mathias: Option<i64>,
     pub sander: Option<i64>,
+    pub place: Option<Place>,
     pub date: String,
 }
 
@@ -39,6 +43,36 @@ impl Lunch {
     }
 }
 
+/// Places where you can eat lunch
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+pub enum Place {
+    HMV13,
+    HMV59,
+}
+
+impl Place {
+    pub const ALL: [Self; 2] = [Self::HMV13, Self::HMV59];
+
+    /// The name used both in the database and in form values.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::HMV13 => "HMV 1-3",
+            Self::HMV59 => "HMV 5-9",
+        }
+    }
+}
+
+impl FromStr for Place {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|place| place.as_str() == s)
+            .ok_or_else(|| format!("unknown place: {s}"))
+    }
+}
+
 /// Form data for registering a new lunch.
 #[derive(Debug, Deserialize)]
 pub struct NewLunch {
@@ -49,10 +83,16 @@ pub struct NewLunch {
     pub mathias: Option<i64>,
     #[serde(deserialize_with = "empty_as_none")]
     pub sander: Option<i64>,
+    #[serde(deserialize_with = "empty_as_none")]
+    pub place: Option<Place>,
 }
 
 /// Treats an empty form field as `None`, since browsers submit blank inputs as `""`.
-fn empty_as_none<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i64>, D::Error> {
+fn empty_as_none<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: FromStr<Err: Display>,
+{
     let value = String::deserialize(deserializer)?;
     let value = value.trim();
     if value.is_empty() {
@@ -86,6 +126,7 @@ pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
                ole_magnus,
                mathias,
                sander,
+               place AS "place: Place",
                date AS "date!"
            FROM lunch
            WHERE NOT is_deleted
@@ -114,12 +155,13 @@ pub async fn create_lunch(
 
     let name = lunch.name.trim();
     sqlx::query!(
-        "INSERT INTO lunch (name, ole_magnus, mathias, sander, date)
-         VALUES (?, ?, ?, ?, date('now', 'localtime'))",
+        "INSERT INTO lunch (name, ole_magnus, mathias, sander, place, date)
+         VALUES (?, ?, ?, ?, ?, date('now', 'localtime'))",
         name,
         lunch.ole_magnus,
         lunch.mathias,
         lunch.sander,
+        lunch.place,
     )
     .execute(&state.pool)
     .await?;

@@ -1,0 +1,1 @@
+ALTER TABLE lunch ADD COLUMN place TEXT;

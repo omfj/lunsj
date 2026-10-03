@@ -2,7 +2,7 @@
 
 use maud::{DOCTYPE, Markup, html};
 
-use crate::route::Lunch;
+use crate::route::{Lunch, Place};
 
 const STYLE: &str = include_str!("./assets/style.css");
 
@@ -24,6 +24,12 @@ pub fn home(lunches: &[Lunch]) -> Markup {
                         (rating_input("ole_magnus", "Ole Magnus"))
                         (rating_input("mathias", "Mathias"))
                         (rating_input("sander", "Sander"))
+                        select name="place" title="Sted" {
+                            option value="" { "Sted" }
+                            @for place in Place::ALL {
+                                option value=(place.as_str()) { (place.as_str()) }
+                            }
+                        }
                         button type="submit" { "Legg til" }
                     }
                     table {
@@ -34,13 +40,14 @@ pub fn home(lunches: &[Lunch]) -> Markup {
                                 th.num { "Mathias" }
                                 th.num { "Sander" }
                                 th.num { "Snitt" }
+                                th { "Sted" }
                                 th { "Dato" }
                                 th {}
                             }
                         }
                         tbody {
                             @if lunches.is_empty() {
-                                tr { td.empty colspan="7" { "Ingen lunsjer registrert ennå." } }
+                                tr { td.empty colspan="8" { "Ingen lunsjer registrert ennå." } }
                             }
                             @for lunch in lunches {
                                 tr {
@@ -48,22 +55,10 @@ pub fn home(lunches: &[Lunch]) -> Markup {
                                     td.num { (rating(lunch.ole_magnus)) }
                                     td.num { (rating(lunch.mathias)) }
                                     td.num { (rating(lunch.sander)) }
-                                    td.num {
-                                        strong {
-                                            @if let Some(average) = lunch.average() {
-                                                (format!("{average:.1}"))
-                                            } @else {
-                                                "–"
-                                            }
-                                        }
-                                    }
+                                    td.num { (average(lunch)) }
+                                    td { (place(lunch.place.as_ref())) }
                                     td { (lunch.date) }
-                                    td {
-                                        form method="post" action=(format!("/lunch/{}/delete", lunch.id))
-                                            onsubmit="return confirm('Slette lunsjen?')" {
-                                            button.delete type="submit" title="Slett" { "×" }
-                                        }
-                                    }
+                                    td { (delete_lunch_form(lunch.id))}
                                 }
                             }
                         }
@@ -87,6 +82,37 @@ fn rating(value: Option<i64>) -> Markup {
             (value)
         } @else {
             "–"
+        }
+    }
+}
+
+fn average(lunch: &Lunch) -> Markup {
+    html! {
+        strong {
+            @if let Some(average) = lunch.average() {
+                (format!("{average:.1}"))
+            } @else {
+                "–"
+            }
+        }
+    }
+}
+
+fn place(place: Option<&Place>) -> Markup {
+    html! {
+        @if let Some(place) = place {
+            (place.as_str())
+        } @else {
+            "–"
+        }
+    }
+}
+
+fn delete_lunch_form(lunch_id: i64) -> Markup {
+    html! {
+        form method="post" action=(format!("/lunch/{}/delete", lunch_id))
+            onsubmit="return confirm('Slette lunsjen?')" {
+            button.delete type="submit" title="Slett" { "×" }
         }
     }
 }
