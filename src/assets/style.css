@@ -11,79 +11,110 @@
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
+  line-height: 1.4;
 }
 
 main {
-  max-width: 56rem;
+  max-width: 32rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 1rem;
 }
 
 h1 {
-  margin-top: 0;
+  margin: 0 0 1rem;
 }
 
-form {
+input,
+select,
+button {
+  /* 16px or more stops iOS from zooming in on focus */
+  font: inherit;
+  font-size: 1rem;
+  width: 100%;
+  padding: 0.6rem;
+}
+
+form.add {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.5rem;
   margin-bottom: 1.5rem;
 }
 
-form input,
-form select {
-  padding: 0.4rem 0.5rem;
-  font: inherit;
+form.add .ratings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
 }
 
-form input[type="text"] {
-  flex: 1 1 12rem;
-}
-
-form input[type="number"] {
-  width: 7.5rem;
-}
-
-td form {
-  margin: 0;
-}
-
-button {
-  padding: 0.4rem 0.8rem;
-  font: inherit;
-  cursor: pointer;
-}
-
-button.delete {
-  padding: 0 0.4rem;
-  background: none;
-  border: none;
+form.add label {
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
-button.delete:hover {
-  color: crimson;
+button {
+  cursor: pointer;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
+.lunches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-th,
-td {
-  padding: 0.5rem;
+.lunches li {
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--border);
-  text-align: left;
 }
 
-.num {
-  text-align: right;
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.name {
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.head form {
+  margin: 0;
+}
+
+button.delete {
+  width: auto;
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border: none;
+  font-size: 1.25rem;
+  color: var(--muted);
+}
+
+.lunches .ratings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0.25rem 0;
+}
+
+.lunches .ratings div {
+  display: flex;
+  flex-direction: column;
   font-variant-numeric: tabular-nums;
+}
+
+.lunches .ratings span:first-child {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.meta {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .empty {
   text-align: center;
   color: var(--muted);
-  padding: 1rem;
 }

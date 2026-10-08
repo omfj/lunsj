@@ -19,11 +19,13 @@ pub fn home(lunches: &[Lunch]) -> Markup {
             body {
                 main {
                     h1 { "Lunsj" }
-                    form method="post" action="/lunch" {
+                    form.add method="post" action="/lunch" {
                         input type="text" name="name" placeholder="Navn på rett" required;
-                        (rating_input("ole_magnus", "Ole Magnus"))
-                        (rating_input("mathias", "Mathias"))
-                        (rating_input("sander", "Sander"))
+                        div.ratings {
+                            (rating_input("ole_magnus", "Ole Magnus"))
+                            (rating_input("mathias", "Mathias"))
+                            (rating_input("sander", "Sander"))
+                        }
                         select name="place" title="Sted" {
                             option value="" { "Sted" }
                             @for place in Place::ALL {
@@ -32,33 +34,24 @@ pub fn home(lunches: &[Lunch]) -> Markup {
                         }
                         button type="submit" { "Legg til" }
                     }
-                    table {
-                        thead {
-                            tr {
-                                th { "Navn" }
-                                th.num { "Ole Magnus" }
-                                th.num { "Mathias" }
-                                th.num { "Sander" }
-                                th.num { "Snitt" }
-                                th { "Sted" }
-                                th { "Dato" }
-                                th {}
-                            }
-                        }
-                        tbody {
-                            @if lunches.is_empty() {
-                                tr { td.empty colspan="8" { "Ingen lunsjer registrert ennå." } }
-                            }
-                            @for lunch in lunches {
-                                tr {
-                                    td title=(lunch.name) { (lunch.name) }
-                                    td.num { (rating(lunch.ole_magnus)) }
-                                    td.num { (rating(lunch.mathias)) }
-                                    td.num { (rating(lunch.sander)) }
-                                    td.num { (average(lunch)) }
-                                    td { (place(lunch.place.as_ref())) }
-                                    td { (lunch.date) }
-                                    td { (delete_lunch_form(lunch.id))}
+                    @if lunches.is_empty() {
+                        p.empty { "Ingen lunsjer registrert ennå." }
+                    }
+                    ul.lunches {
+                        @for lunch in lunches {
+                            li {
+                                div.head {
+                                    span.name { (lunch.name) }
+                                    (delete_lunch_form(lunch.id))
+                                }
+                                div.ratings {
+                                    div { span { "Ole Magnus" } span { (rating(lunch.ole_magnus)) } }
+                                    div { span { "Mathias" } span { (rating(lunch.mathias)) } }
+                                    div { span { "Sander" } span { (rating(lunch.sander)) } }
+                                    div { span { "Snitt" } span { (average(lunch)) } }
+                                }
+                                div.meta {
+                                    (place(lunch.place.as_ref())) " | " (lunch.date)
                                 }
                             }
                         }
@@ -71,8 +64,10 @@ pub fn home(lunches: &[Lunch]) -> Markup {
 
 fn rating_input(name: &str, label: &str) -> Markup {
     html! {
-        input type="number" name=(name) placeholder=(label) title=(label)
-            min="1" max="100";
+        label {
+            (label)
+            input type="number" name=(name) inputmode="numeric" min="1" max="100";
+        }
     }
 }
 
