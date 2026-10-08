@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n               id AS \"id!\",\n               name AS \"name!\",\n               ole_magnus,\n               mathias,\n               sander,\n               place AS \"place: Place\",\n               date AS \"date!\"\n           FROM lunch\n           WHERE id = ? AND NOT is_deleted",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "ole_magnus",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "ole_magnus"
+          }
+        }
+      },
+      {
+        "name": "mathias",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "mathias"
+          }
+        }
+      },
+      {
+        "name": "sander",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "sander"
+          }
+        }
+      },
+      {
+        "name": "place: Place",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "name": "date!",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lunch",
+            "name": "date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0eb093160c7803acce96cc139dd9f853fd96a8bd5c817f2f2f265f7e43d01dfd"
+}

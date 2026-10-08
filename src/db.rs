@@ -4,6 +4,8 @@ use std::str::FromStr;
 
 use sqlx::sqlite::SqliteConnectOptions;
 
+use crate::route::{Lunch, LunchForm, Place};
+
 /// Re-export the `sqlx::SqlitePool` type as `Pool` for convenience.
 pub type DatabasePool = sqlx::SqlitePool;
 
@@ -30,4 +32,102 @@ pub async fn connect(database_url: &str) -> DatabasePool {
         .expect("unable to run migrations");
 
     pool
+}
+
+#[derive(Debug, Clone)]
+pub struct LunchRepo {
+    pool: DatabasePool,
+}
+
+impl LunchRepo {
+    pub fn new(pool: DatabasePool) -> Self {
+        Self { pool }
+    }
+
+    /// Fetch all the lunches from the database, ordered by date descending.
+    pub async fn all(&self) -> Result<Vec<Lunch>, sqlx::Error> {
+        sqlx::query_as!(
+            Lunch,
+            r#"SELECT
+               id AS "id!",
+               name AS "name!",
+               ole_magnus,
+               mathias,
+               sander,
+               place AS "place: Place",
+               date AS "date!"
+           FROM lunch
+           WHERE NOT is_deleted
+           ORDER BY date DESC, id DESC"#,
+        )
+        .fetch_all(&self.pool)
+        .await
+    }
+
+    /// Create a new lunch.
+    pub async fn create(&self, lunch: &LunchForm) -> Result<(), sqlx::Error> {
+        let name = lunch.name.trim();
+        sqlx::query!(
+            "INSERT INTO lunch (name, ole_magnus, mathias, sander, place, date)
+         VALUES (?, ?, ?, ?, ?, date('now', 'localtime'))",
+            name,
+            lunch.ole_magnus,
+            lunch.mathias,
+            lunch.sander,
+            lunch.place,
+        )
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    /// Get a lunch by its ID.
+    pub async fn by_id(&self, id: i64) -> Result<Option<Lunch>, sqlx::Error> {
+        sqlx::query_as!(
+            Lunch,
+            r#"SELECT
+               id AS "id!",
+               name AS "name!",
+               ole_magnus,
+               mathias,
+               sander,
+               place AS "place: Place",
+               date AS "date!"
+           FROM lunch
+           WHERE id = ? AND NOT is_deleted"#,
+            id,
+        )
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    /// Delete a lunch by its ID (soft delete).
+    pub async fn delete(&self, id: i64) -> Result<(), sqlx::Error> {
+        sqlx::query!("UPDATE lunch SET is_deleted = TRUE WHERE id = ?", id)
+            .execute(&self.pool)
+            .await?;
+
+        Ok(())
+    }
+
+    /// Update a lunch by its ID.
+    pub async fn update(&self, id: i64, lunch: LunchForm) -> Result<(), sqlx::Error> {
+        let name = lunch.name.trim();
+        sqlx::query!(
+            "UPDATE lunch
+         SET name = ?, ole_magnus = ?, mathias = ?, sander = ?, place = ?
+         WHERE id = ? AND NOT is_deleted",
+            name,
+            lunch.ole_magnus,
+            lunch.mathias,
+            lunch.sander,
+            lunch.place,
+            id,
+        )
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
 }

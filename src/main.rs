@@ -27,6 +27,8 @@ async fn main() -> anyhow::Result<()> {
     let app: Router = Router::new()
         .route("/", get(route::home))
         .route("/lunch", post(route::create_lunch))
+        .route("/lunch/{id}", post(route::update_lunch))
+        .route("/lunch/{id}/edit", get(route::edit_lunch))
         .route("/lunch/{id}/delete", post(route::delete_lunch))
         .with_state(state);
 

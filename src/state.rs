@@ -1,14 +1,15 @@
 //! Contains the application state.
 
-use crate::db::DatabasePool;
+use crate::db::{DatabasePool, LunchRepo};
 
 #[derive(Clone, Debug)]
 pub struct AppState {
-    pub pool: DatabasePool,
+    pub lunch_repo: LunchRepo,
 }
 
 impl AppState {
     pub fn new(pool: DatabasePool) -> Self {
-        Self { pool }
+        let lunch_repo = LunchRepo::new(pool);
+        Self { lunch_repo }
     }
 }

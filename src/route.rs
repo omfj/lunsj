@@ -73,9 +73,9 @@ impl FromStr for Place {
     }
 }
 
-/// Form data for registering a new lunch.
+/// Form data for registering or editing a lunch.
 #[derive(Debug, Deserialize)]
-pub struct NewLunch {
+pub struct LunchForm {
     pub name: String,
     #[serde(deserialize_with = "empty_as_none")]
     pub ole_magnus: Option<i64>,
@@ -85,6 +85,19 @@ pub struct NewLunch {
     pub sander: Option<i64>,
     #[serde(deserialize_with = "empty_as_none")]
     pub place: Option<Place>,
+}
+
+impl LunchForm {
+    /// A lunch needs a name and at least one rating, and every rating must be 1-100.
+    fn is_valid(&self) -> bool {
+        let ratings: Vec<i64> = [self.ole_magnus, self.mathias, self.sander]
+            .into_iter()
+            .flatten()
+            .collect();
+        !self.name.trim().is_empty()
+            && !ratings.is_empty()
+            && ratings.iter().all(|r| (1..=100).contains(r))
+    }
 }
 
 /// Treats an empty form field as `None`, since browsers submit blank inputs as `""`.
@@ -118,54 +131,40 @@ impl<E: Into<anyhow::Error>> From<E> for AppError {
 }
 
 pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
-    let lunches = sqlx::query_as!(
-        Lunch,
-        r#"SELECT
-               id AS "id!",
-               name AS "name!",
-               ole_magnus,
-               mathias,
-               sander,
-               place AS "place: Place",
-               date AS "date!"
-           FROM lunch
-           WHERE NOT is_deleted
-           ORDER BY date DESC, id DESC"#,
-    )
-    .fetch_all(&state.pool)
-    .await?;
-
+    let lunches = state.lunch_repo.all().await?;
     Ok(view::home(&lunches))
 }
 
 pub async fn create_lunch(
     State(state): State<AppState>,
-    Form(lunch): Form<NewLunch>,
+    Form(lunch): Form<LunchForm>,
 ) -> Result<Response, AppError> {
-    let ratings: Vec<i64> = [lunch.ole_magnus, lunch.mathias, lunch.sander]
-        .into_iter()
-        .flatten()
-        .collect();
-    if lunch.name.trim().is_empty()
-        || ratings.is_empty()
-        || ratings.iter().any(|r| !(1..=100).contains(r))
-    {
+    if !lunch.is_valid() {
         return Ok((StatusCode::BAD_REQUEST, "Invalid lunch").into_response());
     }
+    state.lunch_repo.create(&lunch).await?;
+    Ok(Redirect::to("/").into_response())
+}
 
-    let name = lunch.name.trim();
-    sqlx::query!(
-        "INSERT INTO lunch (name, ole_magnus, mathias, sander, place, date)
-         VALUES (?, ?, ?, ?, ?, date('now', 'localtime'))",
-        name,
-        lunch.ole_magnus,
-        lunch.mathias,
-        lunch.sander,
-        lunch.place,
-    )
-    .execute(&state.pool)
-    .await?;
+pub async fn edit_lunch(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Response, AppError> {
+    match state.lunch_repo.by_id(id).await? {
+        Some(lunch) => Ok(view::edit(&lunch).into_response()),
+        None => Ok((StatusCode::NOT_FOUND, "Lunch not found").into_response()),
+    }
+}
 
+pub async fn update_lunch(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Form(lunch): Form<LunchForm>,
+) -> Result<Response, AppError> {
+    if !lunch.is_valid() {
+        return Ok((StatusCode::BAD_REQUEST, "Invalid lunch").into_response());
+    }
+    state.lunch_repo.update(id, lunch).await?;
     Ok(Redirect::to("/").into_response())
 }
 
@@ -173,9 +172,6 @@ pub async fn delete_lunch(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Redirect, AppError> {
-    sqlx::query!("UPDATE lunch SET is_deleted = TRUE WHERE id = ?", id)
-        .execute(&state.pool)
-        .await?;
-
+    state.lunch_repo.delete(id).await?;
     Ok(Redirect::to("/"))
 }
