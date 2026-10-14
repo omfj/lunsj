@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE\n                lunch\n            SET\n                name = ?, ole_magnus = ?, mathias = ?,\n                sander = ?, place = ?, date = ?\n            WHERE\n                id = ? AND NOT is_deleted\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "53bdda6418e7b24e8608ce552595acb4434a95275e67567066ba83c33c106a9f"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT\n               id AS \"id!\",\n               name AS \"name!\",\n               ole_magnus,\n               mathias,\n               sander,\n               place AS \"place: Place\",\n               date AS \"date!\"\n           FROM lunch\n           WHERE id = ? AND NOT is_deleted",
+  "query": "\n            SELECT\n                id AS \"id!\",\n                name AS \"name!\",\n                ole_magnus AS \"ole_magnus: Score\",\n                mathias AS \"mathias: Score\",\n                sander AS \"sander: Score\",\n                place AS \"place: Place\",\n                date AS \"date!: Date\"\n            FROM\n                lunch\n            WHERE\n                NOT is_deleted\n            ORDER BY\n                date DESC, id DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "ole_magnus",
+        "name": "ole_magnus: Score",
         "ordinal": 2,
         "type_info": "Integer",
         "origin": {
@@ -37,7 +37,7 @@
         }
       },
       {
-        "name": "mathias",
+        "name": "mathias: Score",
         "ordinal": 3,
         "type_info": "Integer",
         "origin": {
@@ -48,7 +48,7 @@
         }
       },
       {
-        "name": "sander",
+        "name": "sander: Score",
         "ordinal": 4,
         "type_info": "Integer",
         "origin": {
@@ -70,7 +70,7 @@
         }
       },
       {
-        "name": "date!",
+        "name": "date!: Date",
         "ordinal": 6,
         "type_info": "Text",
         "origin": {
@@ -82,7 +82,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -94,5 +94,5 @@
       false
     ]
   },
-  "hash": "0eb093160c7803acce96cc139dd9f853fd96a8bd5c817f2f2f265f7e43d01dfd"
+  "hash": "c9c433456000bba0e82d75e89519c70268b3394bababe42513f3ff5e44e95554"
 }

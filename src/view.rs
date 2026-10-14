@@ -2,7 +2,7 @@
 
 use maud::{DOCTYPE, Markup, html};
 
-use crate::route::{Lunch, Place};
+use crate::domain::{Lunch, Place, Score};
 
 const STYLE: &str = include_str!("./assets/style.css");
 
@@ -80,12 +80,15 @@ fn lunch_form(action: &str, lunch: Option<&Lunch>, submit: &str) -> Markup {
                     }
                 }
             }
+            @if let Some(lunch) = lunch {
+                input type="date" name="date" required value=(lunch.date);
+            }
             button type="submit" { (submit) }
         }
     }
 }
 
-fn rating_input(name: &str, label: &str, value: Option<i64>) -> Markup {
+fn rating_input(name: &str, label: &str, value: Option<Score>) -> Markup {
     html! {
         label {
             (label)
@@ -95,10 +98,10 @@ fn rating_input(name: &str, label: &str, value: Option<i64>) -> Markup {
     }
 }
 
-fn rating(value: Option<i64>) -> Markup {
+fn rating(score: Option<Score>) -> Markup {
     html! {
-        @if let Some(value) = value {
-            (value)
+        @if let Some(score) = score {
+            (&score.value())
         } @else {
             "–"
         }

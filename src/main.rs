@@ -10,6 +10,7 @@ use self::state::AppState;
 
 mod config;
 mod db;
+mod domain;
 mod route;
 mod state;
 mod view;

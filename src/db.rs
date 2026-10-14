@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use sqlx::sqlite::SqliteConnectOptions;
 
-use crate::route::{Lunch, LunchForm, Place};
+use crate::domain::{Date, Lunch, LunchForm, Place, Score};
 
 /// Re-export the `sqlx::SqlitePool` type as `Pool` for convenience.
 pub type DatabasePool = sqlx::SqlitePool;
@@ -48,17 +48,22 @@ impl LunchRepo {
     pub async fn all(&self) -> Result<Vec<Lunch>, sqlx::Error> {
         sqlx::query_as!(
             Lunch,
-            r#"SELECT
-               id AS "id!",
-               name AS "name!",
-               ole_magnus,
-               mathias,
-               sander,
-               place AS "place: Place",
-               date AS "date!"
-           FROM lunch
-           WHERE NOT is_deleted
-           ORDER BY date DESC, id DESC"#,
+            r#"
+            SELECT
+                id AS "id!",
+                name AS "name!",
+                ole_magnus AS "ole_magnus: Score",
+                mathias AS "mathias: Score",
+                sander AS "sander: Score",
+                place AS "place: Place",
+                date AS "date!: Date"
+            FROM
+                lunch
+            WHERE
+                NOT is_deleted
+            ORDER BY
+                date DESC, id DESC
+            "#,
         )
         .fetch_all(&self.pool)
         .await
@@ -86,16 +91,19 @@ impl LunchRepo {
     pub async fn by_id(&self, id: i64) -> Result<Option<Lunch>, sqlx::Error> {
         sqlx::query_as!(
             Lunch,
-            r#"SELECT
-               id AS "id!",
-               name AS "name!",
-               ole_magnus,
-               mathias,
-               sander,
-               place AS "place: Place",
-               date AS "date!"
-           FROM lunch
-           WHERE id = ? AND NOT is_deleted"#,
+            r#"
+            SELECT
+                id AS "id!",
+                name AS "name!",
+                ole_magnus AS "ole_magnus: Score",
+                mathias AS "mathias: Score",
+                sander AS "sander: Score",
+                place AS "place: Place",
+                date AS "date!: Date"
+            FROM
+                lunch
+            WHERE
+                id = ? AND NOT is_deleted"#,
             id,
         )
         .fetch_optional(&self.pool)
@@ -114,15 +122,24 @@ impl LunchRepo {
     /// Update a lunch by its ID.
     pub async fn update(&self, id: i64, lunch: LunchForm) -> Result<(), sqlx::Error> {
         let name = lunch.name.trim();
+        let date = lunch.date.to_string();
+
         sqlx::query!(
-            "UPDATE lunch
-         SET name = ?, ole_magnus = ?, mathias = ?, sander = ?, place = ?
-         WHERE id = ? AND NOT is_deleted",
+            r#"
+            UPDATE
+                lunch
+            SET
+                name = ?, ole_magnus = ?, mathias = ?,
+                sander = ?, place = ?, date = ?
+            WHERE
+                id = ? AND NOT is_deleted
+            "#,
             name,
             lunch.ole_magnus,
             lunch.mathias,
             lunch.sander,
             lunch.place,
+            date,
             id,
         )
         .execute(&self.pool)
