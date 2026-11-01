@@ -120,3 +120,36 @@ button.delete {
   text-align: center;
   color: var(--muted);
 }
+
+.dishes {
+  margin-bottom: 1rem;
+}
+
+.dishes h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.dishes .place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.dishes .place span {
+  width: 100%;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.dishes button.dish {
+  width: auto;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: none;
+  color: inherit;
+  text-align: left;
+}

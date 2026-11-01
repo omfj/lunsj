@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use sqlx::sqlite::SqliteConnectOptions;
 
-use crate::domain::{Date, Lunch, LunchForm, Place, Score};
+use crate::domain::{Date, Dish, Lunch, LunchForm, Place, Score};
 
 /// Re-export the `sqlx::SqlitePool` type as `Pool` for convenience.
 pub type DatabasePool = sqlx::SqlitePool;
@@ -146,5 +146,88 @@ impl LunchRepo {
         .await?;
 
         Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct DishRepo {
+    pool: DatabasePool,
+}
+
+impl DishRepo {
+    pub fn new(pool: DatabasePool) -> Self {
+        Self { pool }
+    }
+
+    /// Today's dishes, grouped by place and in menu order.
+    pub async fn today(&self) -> Result<Vec<Dish>, sqlx::Error> {
+        sqlx::query_as!(
+            Dish,
+            r#"
+            SELECT
+                izy_id AS "izy_id!",
+                name AS "name!",
+                place AS "place: Place",
+                position AS "position!"
+            FROM
+                dish
+            WHERE
+                date = date('now', 'localtime')
+            ORDER BY
+                place, position, id
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await
+    }
+
+    /// Replaces the dishes on `date` with `dishes`, unless they're the same already.
+    ///
+    /// Returns whether anything changed.
+    pub async fn replace_day(&self, date: &Date, dishes: &[Dish]) -> Result<bool, sqlx::Error> {
+        let date = date.to_string();
+        let mut tx = self.pool.begin().await?;
+
+        let existing = sqlx::query_as!(
+            Dish,
+            r#"
+            SELECT
+                izy_id AS "izy_id!",
+                name AS "name!",
+                place AS "place: Place",
+                position AS "position!"
+            FROM
+                dish
+            WHERE
+                date = ?
+            ORDER BY
+                id
+            "#,
+            date,
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        if existing == dishes {
+            return Ok(false);
+        }
+
+        sqlx::query!("DELETE FROM dish WHERE date = ?", date)
+            .execute(&mut *tx)
+            .await?;
+        for dish in dishes {
+            sqlx::query!(
+                "INSERT INTO dish (izy_id, name, place, position, date) VALUES (?, ?, ?, ?, ?)",
+                dish.izy_id,
+                dish.name,
+                dish.place,
+                dish.position,
+                date,
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        tx.commit().await?;
+        Ok(true)
     }
 }

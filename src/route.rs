@@ -28,7 +28,8 @@ impl<E: Into<anyhow::Error>> From<E> for AppError {
 
 pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
     let lunches = state.lunch_repo.all().await?;
-    Ok(view::home(&lunches))
+    let dishes = state.dish_repo.today().await?;
+    Ok(view::home(&lunches, &dishes))
 }
 
 pub async fn create_lunch(

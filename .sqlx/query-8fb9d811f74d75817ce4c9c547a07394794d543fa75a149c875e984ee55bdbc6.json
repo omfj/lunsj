@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT\n                izy_id AS \"izy_id!\",\n                name AS \"name!\",\n                place AS \"place: Place\",\n                position AS \"position!\"\n            FROM\n                dish\n            WHERE\n                date = date('now', 'localtime')\n            ORDER BY\n                place, position, id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "izy_id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "dish",
+            "name": "izy_id"
+          }
+        }
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "dish",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "place: Place",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "dish",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "name": "position!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "dish",
+            "name": "position"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "8fb9d811f74d75817ce4c9c547a07394794d543fa75a149c875e984ee55bdbc6"
+}

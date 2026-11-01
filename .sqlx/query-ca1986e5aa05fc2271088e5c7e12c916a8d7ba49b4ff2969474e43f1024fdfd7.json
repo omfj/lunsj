@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM dish WHERE date = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "ca1986e5aa05fc2271088e5c7e12c916a8d7ba49b4ff2969474e43f1024fdfd7"
+}

@@ -2,13 +2,14 @@
 
 use maud::{DOCTYPE, Markup, html};
 
-use crate::domain::{Lunch, Place, Score};
+use crate::domain::{Dish, Lunch, Place, Score};
 
 const STYLE: &str = include_str!("./assets/style.css");
 
-pub fn home(lunches: &[Lunch]) -> Markup {
+pub fn home(lunches: &[Lunch], dishes: &[Dish]) -> Markup {
     page(&html! {
         h1 { "Lunsj" }
+        (todays_dishes(dishes))
         (lunch_form("/lunch", None, "Legg til"))
         @if lunches.is_empty() {
             p.empty { "Ingen lunsjer registrert ennå." }
@@ -87,6 +88,40 @@ fn lunch_form(action: &str, lunch: Option<&Lunch>, submit: &str) -> Markup {
         }
     }
 }
+
+fn todays_dishes(dishes: &[Dish]) -> Markup {
+    html! {
+        @if !dishes.is_empty() {
+            section.dishes {
+                h2 { "Dagens meny" }
+                @for place in Place::ALL {
+                    @let at_place: Vec<&Dish> = dishes.iter().filter(|d| d.place == Some(place)).collect();
+                    @if !at_place.is_empty() {
+                        div.place {
+                            span { (place.as_str()) }
+                            @for dish in at_place {
+                                button.dish type="button" data-name=(dish.name)
+                                    data-place=(place.as_str()) { (dish.name) }
+                            }
+                        }
+                    }
+                }
+            }
+            script { (maud::PreEscaped(FILL_DISH_SCRIPT)) }
+        }
+    }
+}
+
+const FILL_DISH_SCRIPT: &str = r"
+document.querySelectorAll('button.dish').forEach((button) => {
+  button.addEventListener('click', () => {
+    const form = document.querySelector('form.lunch');
+    form.elements.name.value = button.dataset.name;
+    form.elements.place.value = button.dataset.place;
+    form.elements.ole_magnus.focus();
+  });
+});
+";
 
 fn rating_input(name: &str, label: &str, value: Option<Score>) -> Markup {
     html! {

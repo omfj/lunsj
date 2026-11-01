@@ -11,6 +11,7 @@ use self::state::AppState;
 mod config;
 mod db;
 mod domain;
+mod izy;
 mod route;
 mod state;
 mod view;
@@ -24,6 +25,13 @@ async fn main() -> anyhow::Result<()> {
 
     let pool = db::connect(&config.database_url).await;
     let state = AppState::new(pool);
+
+    if let Some(building_id) = config.izy_building_id.clone() {
+        let izy = izy::IzyClient::new(building_id);
+        tokio::spawn(izy::sync_forever(izy, state.dish_repo.clone()));
+    } else {
+        tracing::info!("IZY_BUILDING_ID is not set, so the menu won't be synced");
+    }
 
     let app: Router = Router::new()
         .route("/", get(route::home))

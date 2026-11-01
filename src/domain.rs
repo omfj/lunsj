@@ -61,6 +61,16 @@ impl Lunch {
     }
 }
 
+/// A dish on the canteen menu, synced from Izy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dish {
+    pub izy_id: i64,
+    pub name: String,
+    pub place: Option<Place>,
+    /// The dish's order within its canteen's menu.
+    pub position: i64,
+}
+
 /// Places where you can eat lunch
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 pub enum Place {
@@ -94,7 +104,7 @@ impl std::str::FromStr for Place {
 /// A date in the format `YYYY-MM-DD`.
 ///
 /// We don't really care for the time of day.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Date {
     pub year: i32,
     pub month: u32,

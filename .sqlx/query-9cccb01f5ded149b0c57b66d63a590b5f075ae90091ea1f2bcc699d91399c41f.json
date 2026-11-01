@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO dish (izy_id, name, place, position, date) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "9cccb01f5ded149b0c57b66d63a590b5f075ae90091ea1f2bcc699d91399c41f"
+}
