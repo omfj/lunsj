@@ -1,12 +1,22 @@
 //! HTML views.
 
+use chrono::{DateTime, Local, Utc};
 use maud::{DOCTYPE, Markup, html};
 
 use crate::domain::{Dish, Lunch, Place, Score};
 
 const STYLE: &str = include_str!("./assets/style.css");
 
-pub fn home(lunches: &[Lunch], dishes: &[Dish]) -> Markup {
+/// How the menu sync from Izy is doing, shown in the footer.
+pub struct SyncStatus {
+    /// Whether the menu can be refreshed by hand right now.
+    pub can_refresh: bool,
+    /// When the menu was last synced, if ever.
+    pub last_sync: Option<DateTime<Utc>>,
+}
+
+/// `sync` is `None` when the menu isn't synced at all, which hides the footer.
+pub fn home(lunches: &[Lunch], dishes: &[Dish], sync: Option<&SyncStatus>) -> Markup {
     page(&html! {
         h1 { "Lunsj" }
         (todays_dishes(dishes))
@@ -29,6 +39,19 @@ pub fn home(lunches: &[Lunch], dishes: &[Dish]) -> Markup {
                     }
                     div.meta {
                         (place(lunch.place.as_ref())) " | " (lunch.date)
+                    }
+                }
+            }
+        }
+        @if let Some(sync) = sync {
+            footer {
+                @if let Some(last_sync) = sync.last_sync {
+                    span { "Meny sist oppdatert " (format_last_sync(last_sync)) }
+                }
+                form method="post" action="/dishes/refresh" {
+                    button type="submit" disabled[!sync.can_refresh]
+                        title=[(!sync.can_refresh).then_some("Kan oppdateres hvert 15. minutt")] {
+                        "Oppdater meny"
                     }
                 }
             }
@@ -162,6 +185,16 @@ fn place(place: Option<&Place>) -> Markup {
         } @else {
             "–"
         }
+    }
+}
+
+/// The time of day when `at` was today, otherwise the date and time, in local time.
+fn format_last_sync(at: DateTime<Utc>) -> String {
+    let at = at.with_timezone(&Local);
+    if at.date_naive() == Local::now().date_naive() {
+        format!("kl. {}", at.format("%H:%M"))
+    } else {
+        at.format("%d.%m. kl. %H:%M").to_string()
     }
 }
 

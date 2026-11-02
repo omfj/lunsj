@@ -24,11 +24,10 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env();
 
     let pool = db::connect(&config.database_url).await;
-    let state = AppState::new(pool);
+    let state = AppState::new(pool, config.izy_building_id.clone());
 
-    if let Some(building_id) = config.izy_building_id.clone() {
-        let izy = izy::IzyClient::new(building_id);
-        tokio::spawn(izy::sync_forever(izy, state.dish_repo.clone()));
+    if let Some(izy_client) = state.izy_client.clone() {
+        tokio::spawn(izy::sync_forever(state.clone(), izy_client));
     } else {
         tracing::info!("IZY_BUILDING_ID is not set, so the menu won't be synced");
     }
@@ -39,6 +38,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/lunch/{id}", post(route::update_lunch))
         .route("/lunch/{id}/edit", get(route::edit_lunch))
         .route("/lunch/{id}/delete", post(route::delete_lunch))
+        .route("/dishes/refresh", post(route::refresh_dishes))
         .with_state(state);
 
     let address = SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.port));

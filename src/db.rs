@@ -2,6 +2,7 @@
 
 use std::str::FromStr;
 
+use chrono::{DateTime, Utc};
 use sqlx::sqlite::SqliteConnectOptions;
 
 use crate::domain::{Date, Dish, Lunch, LunchForm, Place, Score};
@@ -229,5 +230,79 @@ impl DishRepo {
 
         tx.commit().await?;
         Ok(true)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct KeyValueRepo {
+    pool: DatabasePool,
+}
+
+impl KeyValueRepo {
+    const LAST_MANUAL_REFRESH_KEY: &'static str = "last_manual_refresh";
+    const LAST_SYNC_KEY: &'static str = "last_sync";
+
+    /// Create a new key-value repository.
+    pub fn new(pool: DatabasePool) -> Self {
+        Self { pool }
+    }
+
+    /// When the menu was last refreshed by hand, if ever.
+    pub async fn last_manual_refresh(&self) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+        self.get_time(Self::LAST_MANUAL_REFRESH_KEY).await
+    }
+
+    /// Records that the menu was refreshed by hand at `at`.
+    pub async fn set_last_manual_refresh(&self, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
+        self.set_time(Self::LAST_MANUAL_REFRESH_KEY, at).await
+    }
+
+    /// When the menu was last synced from Izy, by hand or on schedule, if ever.
+    pub async fn last_sync(&self) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+        self.get_time(Self::LAST_SYNC_KEY).await
+    }
+
+    /// Records that the menu was synced from Izy at `at`.
+    pub async fn set_last_sync(&self, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
+        self.set_time(Self::LAST_SYNC_KEY, at).await
+    }
+
+    /// Get a time value from the key-value store, if it exists.
+    async fn get_time(&self, key: &str) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+        let value = self.get(key).await?;
+        Ok(value
+            .and_then(|value| DateTime::parse_from_rfc3339(&value).ok())
+            .map(|at| at.with_timezone(&Utc)))
+    }
+
+    /// Set a time value in the key-value store.
+    async fn set_time(&self, key: &str, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
+        self.set(key, &at.to_rfc3339()).await
+    }
+
+    /// Get a string value from the key-value store, if it exists.
+    async fn get(&self, key: &str) -> Result<Option<String>, sqlx::Error> {
+        let row = sqlx::query!("SELECT value FROM kv WHERE key = ?", key)
+            .fetch_optional(&self.pool)
+            .await?;
+        Ok(row.and_then(|row| row.value))
+    }
+
+    /// Set a string value in the key-value store.
+    async fn set(&self, key: &str, value: &str) -> Result<(), sqlx::Error> {
+        sqlx::query!(
+            r#"
+            INSERT INTO kv (key, value, created_at, updated_at)
+            VALUES (?, ?, datetime('now'), datetime('now'))
+            ON CONFLICT (key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = excluded.updated_at
+            "#,
+            key,
+            value,
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 }

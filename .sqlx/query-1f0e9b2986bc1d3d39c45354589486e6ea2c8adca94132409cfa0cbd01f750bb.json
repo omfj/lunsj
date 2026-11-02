@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO kv (key, value, created_at, updated_at)\n            VALUES (?, ?, datetime('now'), datetime('now'))\n            ON CONFLICT (key) DO UPDATE SET\n                value = excluded.value,\n                updated_at = excluded.updated_at\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1f0e9b2986bc1d3d39c45354589486e6ea2c8adca94132409cfa0cbd01f750bb"
+}

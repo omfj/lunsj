@@ -6,16 +6,19 @@ use std::time::Duration;
 use chrono::Datelike as _;
 use serde::Deserialize;
 
-use crate::db::DishRepo;
 use crate::domain::{Date, Dish, Place};
+use crate::state::AppState;
 
 const DISHES_URL: &str = "https://api.izy.as/api/dishes";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long to wait before trying again when a sync fails.
 const RETRY_AFTER: Duration = Duration::from_hours(1);
 
-/// The local time of day the menu is synced, before anyone's thinking about lunch.
-const SYNC_AT: chrono::NaiveTime = chrono::NaiveTime::from_hms_opt(6, 0, 0).expect("valid time");
+/// How often the menu is synced.
+const SYNC_EVERY: Duration = Duration::from_hours(6);
+/// How far each sync may land before or after [`SYNC_EVERY`], so they don't all hit Izy on the
+/// same schedule.
+const SYNC_JITTER: Duration = Duration::from_mins(20);
 
 /// Izy's IDs for the canteens, as listed in each menu's `canteen_id`.
 const CANTEENS: [(i64, Place); 2] = [(2_036_322, Place::HMV13), (2_036_323, Place::HMV59)];
@@ -52,10 +55,10 @@ impl IzyClient {
     }
 }
 
-/// Syncs the menu now, then again every morning at [`SYNC_AT`]. Runs forever.
-pub async fn sync_forever(izy: IzyClient, dishes: DishRepo) {
+/// Syncs the menu now, then again every [`SYNC_EVERY`] ± [`SYNC_JITTER`]. Runs forever.
+pub async fn sync_forever(state: AppState, izy_client: IzyClient) {
     loop {
-        let wait = match sync(&izy, &dishes).await {
+        let wait = match sync(&state, &izy_client).await {
             Ok(()) => until_next_sync(),
             Err(err) => {
                 tracing::warn!("unable to sync menu from Izy: {err:#}");
@@ -66,40 +69,38 @@ pub async fn sync_forever(izy: IzyClient, dishes: DishRepo) {
     }
 }
 
-/// Stores this week's and next week's menus, rewriting only the days that changed.
+/// Stores the menus from today through Friday, rewriting only the days that changed.
 ///
-/// Days without any dishes are left alone, so a menu that isn't posted yet, or a hiccup at
-/// Izy, never wipes what we already have.
-async fn sync(izy: &IzyClient, dishes: &DishRepo) -> anyhow::Result<()> {
-    let today = chrono::Local::now().date_naive();
-    let weeks = [today, today + chrono::Days::new(7)].map(|day| day.iso_week().week());
-
-    for week in weeks {
-        for (date, day_dishes) in izy.fetch_week(week).await? {
-            if day_dishes.is_empty() {
-                continue;
-            }
-            if dishes.replace_day(&date, &day_dishes).await? {
+/// Izy is the source of truth for those days, so a day it has no dishes for is cleared.
+/// On weekends there's nothing left of the week, so nothing is fetched.
+pub async fn sync(state: &AppState, izy_client: &IzyClient) -> anyhow::Result<()> {
+    let days = days_to_sync(chrono::Local::now().date_naive());
+    if let Some(first) = days.first() {
+        let mut menus = izy_client.fetch_week(first.iso_week().week()).await?;
+        for day in days {
+            let date = Date::from(day);
+            let day_dishes = menus.remove(&date).unwrap_or_default();
+            if state.dish_repo.replace_day(&date, &day_dishes).await? {
                 tracing::info!("updated menu for {date}");
             }
         }
     }
+    state.kv_repo.set_last_sync(chrono::Utc::now()).await?;
     Ok(())
 }
 
-fn until_next_sync() -> Duration {
-    let now = chrono::Local::now().naive_local();
-    (next_sync_after(now) - now).to_std().unwrap_or(RETRY_AFTER)
+/// The days from `today` through Friday of the same week, or none on weekends.
+fn days_to_sync(today: chrono::NaiveDate) -> Vec<chrono::NaiveDate> {
+    today
+        .iter_days()
+        .take_while(|day| day.weekday().number_from_monday() <= 5)
+        .collect()
 }
 
-/// The first [`SYNC_AT`] after `now`: later today, or else tomorrow.
-fn next_sync_after(now: chrono::NaiveDateTime) -> chrono::NaiveDateTime {
-    let today = now.date().and_time(SYNC_AT);
-    if now < today {
-        today
-    } else {
-        today + chrono::Days::new(1)
-    }
+/// [`SYNC_EVERY`], moved by a random amount of up to [`SYNC_JITTER`] in either direction.
+fn until_next_sync() -> Duration {
+    let (every, jitter) = (SYNC_EVERY.as_secs(), SYNC_JITTER.as_secs());
+    Duration::from_secs(fastrand::u64(every - jitter..=every + jitter))
 }
 
 #[derive(Debug, Deserialize)]
@@ -172,20 +173,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn next_sync_is_the_coming_six_oclock() {
-        let at = |s: &str| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap();
+    fn next_sync_is_within_the_jitter() {
+        for _ in 0..1000 {
+            let wait = until_next_sync();
+            assert!(wait.abs_diff(SYNC_EVERY) <= SYNC_JITTER);
+        }
+    }
+
+    #[test]
+    fn syncs_today_through_friday() {
+        let day = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+        let days = |today: &str| days_to_sync(day(today));
+
+        // 2026-11-04 is a Wednesday.
         assert_eq!(
-            next_sync_after(at("2026-11-02 05:59")),
-            at("2026-11-02 06:00")
+            days("2026-11-04"),
+            vec![day("2026-11-04"), day("2026-11-05"), day("2026-11-06")]
         );
-        assert_eq!(
-            next_sync_after(at("2026-11-02 06:00")),
-            at("2026-11-03 06:00")
-        );
-        assert_eq!(
-            next_sync_after(at("2026-11-02 17:30")),
-            at("2026-11-03 06:00")
-        );
+        assert_eq!(days("2026-11-06"), vec![day("2026-11-06")]);
+        assert_eq!(days("2026-11-02").len(), 5);
+        assert_eq!(days("2026-11-07"), vec![]);
+        assert_eq!(days("2026-11-08"), vec![]);
     }
 
     #[test]

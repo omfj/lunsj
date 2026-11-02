@@ -4,11 +4,15 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
+use chrono::{TimeDelta, Utc};
 use maud::Markup;
 
 use crate::domain::LunchForm;
 use crate::state::AppState;
-use crate::view;
+use crate::{izy, view};
+
+/// How long to wait between manual refreshes of the menu.
+const REFRESH_COOLDOWN: TimeDelta = TimeDelta::minutes(15);
 
 /// Error type that turns any internal error into a 500 response.
 pub struct AppError(anyhow::Error);
@@ -29,7 +33,14 @@ impl<E: Into<anyhow::Error>> From<E> for AppError {
 pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
     let lunches = state.lunch_repo.all().await?;
     let dishes = state.dish_repo.today().await?;
-    Ok(view::home(&lunches, &dishes))
+    let sync = match state.izy_client {
+        Some(_) => Some(view::SyncStatus {
+            can_refresh: can_refresh(&state).await?,
+            last_sync: state.kv_repo.last_sync().await?,
+        }),
+        None => None,
+    };
+    Ok(view::home(&lunches, &dishes, sync.as_ref()))
 }
 
 pub async fn create_lunch(
@@ -71,4 +82,26 @@ pub async fn delete_lunch(
 ) -> Result<Redirect, AppError> {
     state.lunch_repo.delete(id).await?;
     Ok(Redirect::to("/"))
+}
+
+/// Syncs the menu from Izy right away, at most once every [`REFRESH_COOLDOWN`].
+pub async fn refresh_dishes(State(state): State<AppState>) -> Result<Redirect, AppError> {
+    let Some(izy_client) = &state.izy_client else {
+        return Ok(Redirect::to("/"));
+    };
+    if !can_refresh(&state).await? {
+        return Ok(Redirect::to("/"));
+    }
+
+    state.kv_repo.set_last_manual_refresh(Utc::now()).await?;
+    if let Err(err) = izy::sync(&state, izy_client).await {
+        tracing::warn!("unable to refresh menu from Izy: {err:#}");
+    }
+    Ok(Redirect::to("/"))
+}
+
+/// Whether enough time has passed since the last manual refresh to allow another one.
+async fn can_refresh(state: &AppState) -> Result<bool, AppError> {
+    let last = state.kv_repo.last_manual_refresh().await?;
+    Ok(last.is_none_or(|last| Utc::now() - last >= REFRESH_COOLDOWN))
 }
