@@ -69,10 +69,10 @@ pub async fn sync_forever(state: AppState, izy_client: IzyClient) {
     }
 }
 
-/// Stores the menus from today through Friday, rewriting only the days that changed.
+/// Stores the full current workweek, rewriting only the days that changed.
 ///
 /// Izy is the source of truth for those days, so a day it has no dishes for is cleared.
-/// On weekends there's nothing left of the week, so nothing is fetched.
+/// Past days are included so the weekly menu stays complete.
 pub async fn sync(state: &AppState, izy_client: &IzyClient) -> anyhow::Result<()> {
     let days = days_to_sync(chrono::Local::now().date_naive());
     if let Some(first) = days.first() {
@@ -89,12 +89,10 @@ pub async fn sync(state: &AppState, izy_client: &IzyClient) -> anyhow::Result<()
     Ok(())
 }
 
-/// The days from `today` through Friday of the same week, or none on weekends.
+/// Monday through Friday of the week containing `today`, including on weekends.
 fn days_to_sync(today: chrono::NaiveDate) -> Vec<chrono::NaiveDate> {
-    today
-        .iter_days()
-        .take_while(|day| day.weekday().number_from_monday() <= 5)
-        .collect()
+    let monday = today - chrono::TimeDelta::days(i64::from(today.weekday().num_days_from_monday()));
+    monday.iter_days().take(5).collect()
 }
 
 /// [`SYNC_EVERY`], moved by a random amount of up to [`SYNC_JITTER`] in either direction.
@@ -181,19 +179,13 @@ mod tests {
     }
 
     #[test]
-    fn syncs_today_through_friday() {
+    fn syncs_the_whole_workweek() {
         let day = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
-        let days = |today: &str| days_to_sync(day(today));
-
-        // 2026-11-04 is a Wednesday.
-        assert_eq!(
-            days("2026-11-04"),
-            vec![day("2026-11-04"), day("2026-11-05"), day("2026-11-06")]
-        );
-        assert_eq!(days("2026-11-06"), vec![day("2026-11-06")]);
-        assert_eq!(days("2026-11-02").len(), 5);
-        assert_eq!(days("2026-11-07"), vec![]);
-        assert_eq!(days("2026-11-08"), vec![]);
+        let expected: Vec<_> = day("2026-11-02").iter_days().take(5).collect();
+        for today in day("2026-11-02").iter_days().take(7) {
+            assert_eq!(days_to_sync(today), expected);
+        }
+        assert_eq!(days_to_sync(day("2027-01-01"))[0], day("2026-12-28"));
     }
 
     #[test]

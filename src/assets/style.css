@@ -181,3 +181,64 @@ footer button:disabled {
   text-decoration: none;
   cursor: not-allowed;
 }
+
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  min-height: 48px;
+  padding: 0.75rem;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.tabs a.active {
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+
+.tabs a:focus-visible,
+.dish:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.dishes button.dish {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.week-day {
+  padding: 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.week-day h3 {
+  margin: 0 0 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.week-day h4 {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.week-day ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.week-day li + li { margin-top: 0.4rem; }

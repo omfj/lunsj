@@ -33,6 +33,7 @@ impl<E: Into<anyhow::Error>> From<E> for AppError {
 pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
     let lunches = state.lunch_repo.all().await?;
     let dishes = state.dish_repo.today().await?;
+    let week = state.dish_repo.week().await?;
     let sync = match state.izy_client {
         Some(_) => Some(view::SyncStatus {
             can_refresh: can_refresh(&state).await?,
@@ -40,7 +41,7 @@ pub async fn home(State(state): State<AppState>) -> Result<Markup, AppError> {
         }),
         None => None,
     };
-    Ok(view::home(&lunches, &dishes, sync.as_ref()))
+    Ok(view::home(&lunches, &dishes, &week, sync.as_ref()))
 }
 
 pub async fn create_lunch(
@@ -87,17 +88,17 @@ pub async fn delete_lunch(
 /// Syncs the menu from Izy right away, at most once every [`REFRESH_COOLDOWN`].
 pub async fn refresh_dishes(State(state): State<AppState>) -> Result<Redirect, AppError> {
     let Some(izy_client) = &state.izy_client else {
-        return Ok(Redirect::to("/"));
+        return Ok(Redirect::to("/#meny"));
     };
     if !can_refresh(&state).await? {
-        return Ok(Redirect::to("/"));
+        return Ok(Redirect::to("/#meny"));
     }
 
     state.kv_repo.set_last_manual_refresh(Utc::now()).await?;
     if let Err(err) = izy::sync(&state, izy_client).await {
         tracing::warn!("unable to refresh menu from Izy: {err:#}");
     }
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to("/#meny"))
 }
 
 /// Whether enough time has passed since the last manual refresh to allow another one.

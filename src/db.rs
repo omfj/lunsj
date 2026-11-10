@@ -182,6 +182,47 @@ impl DishRepo {
         .await
     }
 
+    /// The complete current workweek, including days without a published menu.
+    pub async fn week(&self) -> Result<Vec<(chrono::NaiveDate, Vec<Dish>)>, sqlx::Error> {
+        use chrono::Datelike as _;
+        let today = chrono::Local::now().date_naive();
+        let monday =
+            today - chrono::TimeDelta::days(i64::from(today.weekday().num_days_from_monday()));
+        let mut week = Vec::new();
+        for day in monday.iter_days().take(5) {
+            let date = day.to_string();
+            let rows = sqlx::query!(
+                r#"
+                SELECT
+                    izy_id AS "izy_id!",
+                    name AS "name!",
+                    place AS "place: Place",
+                    position AS "position!"
+                FROM
+                    dish
+                WHERE
+                    date = ?
+                ORDER BY
+                    place, position, id
+                "#,
+                date,
+            )
+            .fetch_all(&self.pool)
+            .await?;
+            let dishes = rows
+                .into_iter()
+                .map(|row| Dish {
+                    izy_id: row.izy_id,
+                    name: row.name,
+                    place: row.place,
+                    position: row.position,
+                })
+                .collect();
+            week.push((day, dishes));
+        }
+        Ok(week)
+    }
+
     /// Replaces the dishes on `date` with `dishes`, unless they're the same already.
     ///
     /// Returns whether anything changed.

@@ -1,6 +1,6 @@
 //! HTML views.
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Datelike as _, Local, NaiveDate, Utc};
 use maud::{DOCTYPE, Markup, html};
 
 use crate::domain::{Dish, Lunch, Place, Score};
@@ -16,29 +16,63 @@ pub struct SyncStatus {
 }
 
 /// `sync` is `None` when the menu isn't synced at all, which hides the footer.
-pub fn home(lunches: &[Lunch], dishes: &[Dish], sync: Option<&SyncStatus>) -> Markup {
+pub fn home(
+    lunches: &[Lunch],
+    dishes: &[Dish],
+    week: &[(NaiveDate, Vec<Dish>)],
+    sync: Option<&SyncStatus>,
+) -> Markup {
     page(&html! {
         h1 { "Lunsj" }
-        (todays_dishes(dishes))
-        (lunch_form("/lunch", None, "Legg til"))
-        @if lunches.is_empty() {
-            p.empty { "Ingen lunsjer registrert ennå." }
+        nav.tabs {
+            a href="#lunsj" data-panel="lunsj" { "Lunsj" }
+            a href="#meny" data-panel="meny" { "Meny" }
         }
-        ul.lunches {
-            @for lunch in lunches {
-                li {
-                    div.head {
-                        a.name href=(format!("/lunch/{}/edit", lunch.id)) { (lunch.name) }
-                        (delete_lunch_form(lunch.id))
+        section id="lunsj" {
+            (todays_dishes(dishes))
+            (lunch_form("/lunch", None, "Legg til"))
+            @if lunches.is_empty() {
+                p.empty { "Ingen lunsjer registrert ennå." }
+            }
+            ul.lunches {
+                @for lunch in lunches {
+                    li {
+                        div.head {
+                            a.name href=(format!("/lunch/{}/edit", lunch.id)) { (lunch.name) }
+                            (delete_lunch_form(lunch.id))
+                        }
+                        div.ratings {
+                            div { span { "Ole Magnus" } span { (rating(lunch.ole_magnus)) } }
+                            div { span { "Mathias" } span { (rating(lunch.mathias)) } }
+                            div { span { "Sander" } span { (rating(lunch.sander)) } }
+                            div { span { "Snitt" } span { (average(lunch)) } }
+                        }
+                        div.meta {
+                            (place(lunch.place.as_ref())) " | " (lunch.date)
+                        }
                     }
-                    div.ratings {
-                        div { span { "Ole Magnus" } span { (rating(lunch.ole_magnus)) } }
-                        div { span { "Mathias" } span { (rating(lunch.mathias)) } }
-                        div { span { "Sander" } span { (rating(lunch.sander)) } }
-                        div { span { "Snitt" } span { (average(lunch)) } }
+                }
+            }
+        }
+        section id="meny" {
+            h2 { "Ukens meny" }
+            @for (day, dishes) in week {
+                section.week-day {
+                    h3 {
+                        (["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag"][day.weekday().num_days_from_monday() as usize])
+                        " " time datetime=(day) { (day.format("%d.%m.")) }
                     }
-                    div.meta {
-                        (place(lunch.place.as_ref())) " | " (lunch.date)
+                    @if dishes.is_empty() {
+                        p.empty { "Ingen meny tilgjengelig." }
+                    }
+                    @for location in Place::ALL.into_iter().map(Some).chain(std::iter::once(None)) {
+                        @let at_place: Vec<_> = dishes.iter().filter(|dish| dish.place == location).collect();
+                        @if !at_place.is_empty() {
+                            h4 { @if let Some(location) = location { (location.as_str()) } @else { "Andre retter" } }
+                            ul {
+                                @for dish in at_place { li { (dish.name) } }
+                            }
+                        }
                     }
                 }
             }
@@ -56,6 +90,7 @@ pub fn home(lunches: &[Lunch], dishes: &[Dish], sync: Option<&SyncStatus>) -> Ma
                 }
             }
         }
+        script { (maud::PreEscaped(TABS_SCRIPT)) }
     })
 }
 
@@ -135,12 +170,30 @@ fn todays_dishes(dishes: &[Dish]) -> Markup {
     }
 }
 
+// Hash links preserve browser back/forward navigation and work without JavaScript.
+const TABS_SCRIPT: &str = r"
+const panels = ['lunsj', 'meny'];
+function showPanel() {
+  const active = window.location.hash === '#meny' ? 'meny' : 'lunsj';
+  panels.forEach((id) => {
+    document.getElementById(id).hidden = id !== active;
+  });
+  document.querySelectorAll('.tabs a').forEach((link) => {
+    link.classList.toggle('active', link.dataset.panel === active);
+  });
+}
+window.addEventListener('hashchange', showPanel);
+showPanel();
+";
+
 const FILL_DISH_SCRIPT: &str = r"
 document.querySelectorAll('button.dish').forEach((button) => {
   button.addEventListener('click', () => {
     const form = document.querySelector('form.lunch');
     form.elements.name.value = button.dataset.name;
     form.elements.place.value = button.dataset.place;
+    window.location.hash = 'lunsj';
+    showPanel();
     form.elements.ole_magnus.focus();
   });
 });
