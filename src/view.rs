@@ -1,6 +1,6 @@
 //! HTML views.
 
-use chrono::{DateTime, Datelike as _, Local, NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use maud::{DOCTYPE, Markup, html};
 
 use crate::domain::{Dish, Lunch, Place, Score};
@@ -12,14 +12,14 @@ pub struct SyncStatus {
     /// Whether the menu can be refreshed by hand right now.
     pub can_refresh: bool,
     /// When the menu was last synced, if ever.
-    pub last_sync: Option<DateTime<Utc>>,
+    pub last_sync: Option<Timestamp>,
 }
 
 /// `sync` is `None` when the menu isn't synced at all, which hides the footer.
 pub fn home(
     lunches: &[Lunch],
     dishes: &[Dish],
-    week: &[(NaiveDate, Vec<Dish>)],
+    week: &[(Date, Vec<Dish>)],
     sync: Option<&SyncStatus>,
 ) -> Markup {
     page(&html! {
@@ -59,8 +59,8 @@ pub fn home(
             @for (day, dishes) in week {
                 section.week-day {
                     h3 {
-                        (["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag"][day.weekday().num_days_from_monday() as usize])
-                        " " time datetime=(day) { (day.format("%d.%m.")) }
+                        (["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag"][usize::try_from(day.weekday().to_monday_zero_offset()).unwrap()])
+                        " " time datetime=(day) { (day.strftime("%d.%m.")) }
                     }
                     @if dishes.is_empty() {
                         p.empty { "Ingen meny tilgjengelig." }
@@ -242,12 +242,12 @@ fn place(place: Option<&Place>) -> Markup {
 }
 
 /// The time of day when `at` was today, otherwise the date and time, in local time.
-fn format_last_sync(at: DateTime<Utc>) -> String {
-    let at = at.with_timezone(&Local);
-    if at.date_naive() == Local::now().date_naive() {
-        format!("kl. {}", at.format("%H:%M"))
+fn format_last_sync(at: Timestamp) -> String {
+    let at = at.to_zoned_datetime(TimeZone::system());
+    if at.date() == jiff::ZonedDateTime::now().date() {
+        format!("kl. {}", at.strftime("%H:%M"))
     } else {
-        at.format("%d.%m. kl. %H:%M").to_string()
+        at.strftime("%d.%m. kl. %H:%M").to_string()
     }
 }
 

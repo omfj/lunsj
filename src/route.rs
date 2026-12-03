@@ -4,7 +4,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::{TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 use maud::Markup;
 
 use crate::domain::LunchForm;
@@ -12,7 +12,7 @@ use crate::state::AppState;
 use crate::{izy, view};
 
 /// How long to wait between manual refreshes of the menu.
-const REFRESH_COOLDOWN: TimeDelta = TimeDelta::minutes(15);
+const REFRESH_COOLDOWN: SignedDuration = SignedDuration::from_mins(15);
 
 /// Error type that turns any internal error into a 500 response.
 pub struct AppError(anyhow::Error);
@@ -94,7 +94,7 @@ pub async fn refresh_dishes(State(state): State<AppState>) -> Result<Redirect, A
         return Ok(Redirect::to("/#meny"));
     }
 
-    state.kv_repo.set_last_manual_refresh(Utc::now()).await?;
+    state.kv_repo.set_last_manual_refresh_now().await?;
     if let Err(err) = izy::sync(&state, izy_client).await {
         tracing::warn!("unable to refresh menu from Izy: {err:#}");
     }
@@ -104,5 +104,5 @@ pub async fn refresh_dishes(State(state): State<AppState>) -> Result<Redirect, A
 /// Whether enough time has passed since the last manual refresh to allow another one.
 async fn can_refresh(state: &AppState) -> Result<bool, AppError> {
     let last = state.kv_repo.last_manual_refresh().await?;
-    Ok(last.is_none_or(|last| Utc::now() - last >= REFRESH_COOLDOWN))
+    Ok(last.is_none_or(|last| Timestamp::now().duration_since(last) >= REFRESH_COOLDOWN))
 }

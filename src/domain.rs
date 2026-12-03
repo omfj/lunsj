@@ -1,4 +1,3 @@
-use chrono::Datelike as _;
 use serde::{Deserialize, Deserializer};
 
 /// A rating from 1 to 100. The database enforces the range with a `CHECK` constraint.
@@ -39,7 +38,7 @@ pub struct Lunch {
     pub mathias: Option<Score>,
     pub sander: Option<Score>,
     pub place: Option<Place>,
-    pub date: Date,
+    pub date: YearMonthDay,
 }
 
 impl Lunch {
@@ -105,54 +104,56 @@ impl std::str::FromStr for Place {
 ///
 /// We don't really care for the time of day.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Date {
-    pub year: i32,
+pub struct YearMonthDay {
+    pub year: u32,
     pub month: u32,
     pub day: u32,
 }
 
-impl Default for Date {
+impl Default for YearMonthDay {
     fn default() -> Self {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now()
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .date();
         Self {
-            year: now.year(),
-            month: now.month(),
-            day: now.day(),
+            year: u32::try_from(now.year()).unwrap(),
+            month: u32::try_from(now.month()).unwrap(),
+            day: u32::try_from(now.day()).unwrap(),
         }
     }
 }
 
-impl From<chrono::NaiveDate> for Date {
-    fn from(date: chrono::NaiveDate) -> Self {
+impl From<jiff::civil::Date> for YearMonthDay {
+    fn from(date: jiff::civil::Date) -> Self {
         Self {
-            year: date.year(),
-            month: date.month(),
-            day: date.day(),
+            year: u32::try_from(date.year()).unwrap(),
+            month: u32::try_from(date.month()).unwrap(),
+            day: u32::try_from(date.day()).unwrap(),
         }
     }
 }
 
-impl std::fmt::Display for Date {
+impl std::fmt::Display for YearMonthDay {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
 }
 
 /// Stored as `TEXT` in the `YYYY-MM-DD` format.
-impl sqlx::Type<sqlx::Sqlite> for Date {
+impl sqlx::Type<sqlx::Sqlite> for YearMonthDay {
     fn type_info() -> sqlx::sqlite::SqliteTypeInfo {
         <String as sqlx::Type<sqlx::Sqlite>>::type_info()
     }
 }
 
-impl<'r> sqlx::Decode<'r, sqlx::Sqlite> for Date {
+impl<'r> sqlx::Decode<'r, sqlx::Sqlite> for YearMonthDay {
     fn decode(value: sqlx::sqlite::SqliteValueRef<'r>) -> Result<Self, sqlx::error::BoxDynError> {
         let s = <&str as sqlx::Decode<sqlx::Sqlite>>::decode(value)?;
         Ok(s.parse()?)
     }
 }
 
-impl std::str::FromStr for Date {
+impl std::str::FromStr for YearMonthDay {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -170,7 +171,7 @@ impl std::str::FromStr for Date {
     }
 }
 
-impl<'de> Deserialize<'de> for Date {
+impl<'de> Deserialize<'de> for YearMonthDay {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
@@ -193,7 +194,7 @@ pub struct LunchForm {
     #[serde(deserialize_with = "empty_as_none")]
     pub place: Option<Place>,
     #[serde(default)]
-    pub date: Date,
+    pub date: YearMonthDay,
 }
 
 impl LunchForm {

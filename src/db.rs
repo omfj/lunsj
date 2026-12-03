@@ -2,10 +2,10 @@
 
 use std::str::FromStr;
 
-use chrono::{DateTime, Utc};
+use jiff::{Timestamp, ToSpan, civil::Date};
 use sqlx::sqlite::SqliteConnectOptions;
 
-use crate::domain::{Date, Dish, Lunch, LunchForm, Place, Score};
+use crate::domain::{Dish, Lunch, LunchForm, Place, Score, YearMonthDay};
 
 /// Re-export the `sqlx::SqlitePool` type as `Pool` for convenience.
 pub type DatabasePool = sqlx::SqlitePool;
@@ -57,7 +57,7 @@ impl LunchRepo {
                 mathias AS "mathias: Score",
                 sander AS "sander: Score",
                 place AS "place: Place",
-                date AS "date!: Date"
+                date AS "date!: YearMonthDay"
             FROM
                 lunch
             WHERE
@@ -100,7 +100,7 @@ impl LunchRepo {
                 mathias AS "mathias: Score",
                 sander AS "sander: Score",
                 place AS "place: Place",
-                date AS "date!: Date"
+                date AS "date!: YearMonthDay"
             FROM
                 lunch
             WHERE
@@ -183,13 +183,11 @@ impl DishRepo {
     }
 
     /// The complete current workweek, including days without a published menu.
-    pub async fn week(&self) -> Result<Vec<(chrono::NaiveDate, Vec<Dish>)>, sqlx::Error> {
-        use chrono::Datelike as _;
-        let today = chrono::Local::now().date_naive();
-        let monday =
-            today - chrono::TimeDelta::days(i64::from(today.weekday().num_days_from_monday()));
+    pub async fn week(&self) -> Result<Vec<(Date, Vec<Dish>)>, sqlx::Error> {
+        let today = jiff::ZonedDateTime::now().date();
+        let monday = today - i64::from(today.weekday().to_monday_zero_offset()).days();
         let mut week = Vec::new();
-        for day in monday.iter_days().take(5) {
+        for day in monday.series(1.day()).take(5) {
             let date = day.to_string();
             let rows = sqlx::query!(
                 r#"
@@ -226,7 +224,11 @@ impl DishRepo {
     /// Replaces the dishes on `date` with `dishes`, unless they're the same already.
     ///
     /// Returns whether anything changed.
-    pub async fn replace_day(&self, date: &Date, dishes: &[Dish]) -> Result<bool, sqlx::Error> {
+    pub async fn replace_day(
+        &self,
+        date: &YearMonthDay,
+        dishes: &[Dish],
+    ) -> Result<bool, sqlx::Error> {
         let date = date.to_string();
         let mut tx = self.pool.begin().await?;
 
@@ -289,36 +291,39 @@ impl KeyValueRepo {
     }
 
     /// When the menu was last refreshed by hand, if ever.
-    pub async fn last_manual_refresh(&self) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    pub async fn last_manual_refresh(&self) -> Result<Option<Timestamp>, sqlx::Error> {
         self.get_time(Self::LAST_MANUAL_REFRESH_KEY).await
     }
 
     /// Records that the menu was refreshed by hand at `at`.
-    pub async fn set_last_manual_refresh(&self, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
+    pub async fn set_last_manual_refresh(&self, at: Timestamp) -> Result<(), sqlx::Error> {
         self.set_time(Self::LAST_MANUAL_REFRESH_KEY, at).await
     }
 
+    /// Records that the menu was refreshed by hand now.
+    pub async fn set_last_manual_refresh_now(&self) -> Result<(), sqlx::Error> {
+        self.set_last_manual_refresh(Timestamp::now()).await
+    }
+
     /// When the menu was last synced from Izy, by hand or on schedule, if ever.
-    pub async fn last_sync(&self) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    pub async fn last_sync(&self) -> Result<Option<Timestamp>, sqlx::Error> {
         self.get_time(Self::LAST_SYNC_KEY).await
     }
 
     /// Records that the menu was synced from Izy at `at`.
-    pub async fn set_last_sync(&self, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
+    pub async fn set_last_sync(&self, at: Timestamp) -> Result<(), sqlx::Error> {
         self.set_time(Self::LAST_SYNC_KEY, at).await
     }
 
     /// Get a time value from the key-value store, if it exists.
-    async fn get_time(&self, key: &str) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    async fn get_time(&self, key: &str) -> Result<Option<Timestamp>, sqlx::Error> {
         let value = self.get(key).await?;
-        Ok(value
-            .and_then(|value| DateTime::parse_from_rfc3339(&value).ok())
-            .map(|at| at.with_timezone(&Utc)))
+        Ok(value.and_then(|value| value.parse::<Timestamp>().ok()))
     }
 
     /// Set a time value in the key-value store.
-    async fn set_time(&self, key: &str, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
-        self.set(key, &at.to_rfc3339()).await
+    async fn set_time(&self, key: &str, at: Timestamp) -> Result<(), sqlx::Error> {
+        self.set(key, &at.to_string()).await
     }
 
     /// Get a string value from the key-value store, if it exists.

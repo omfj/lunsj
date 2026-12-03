@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::State;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::{Date, Weekday};
 
 use crate::domain;
 use crate::route::AppError;
@@ -21,17 +21,17 @@ pub struct WeeklyMenu {
     pub friday: Day,
 }
 
-impl From<Vec<(NaiveDate, Vec<domain::Dish>)>> for WeeklyMenu {
-    fn from(week: Vec<(NaiveDate, Vec<domain::Dish>)>) -> Self {
+impl From<Vec<(Date, Vec<domain::Dish>)>> for WeeklyMenu {
+    fn from(week: Vec<(Date, Vec<domain::Dish>)>) -> Self {
         let mut menu = WeeklyMenu::default();
 
         for (date, dishes) in week {
             let day = match date.weekday() {
-                chrono::Weekday::Mon => &mut menu.monday,
-                chrono::Weekday::Tue => &mut menu.tuesday,
-                chrono::Weekday::Wed => &mut menu.wednesday,
-                chrono::Weekday::Thu => &mut menu.thursday,
-                chrono::Weekday::Fri => &mut menu.friday,
+                Weekday::Monday => &mut menu.monday,
+                Weekday::Tuesday => &mut menu.tuesday,
+                Weekday::Wednesday => &mut menu.wednesday,
+                Weekday::Thursday => &mut menu.thursday,
+                Weekday::Friday => &mut menu.friday,
                 _ => continue, // Skip weekends
             };
 
