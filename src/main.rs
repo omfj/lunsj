@@ -8,6 +8,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use self::config::Config;
 use self::state::AppState;
 
+mod api;
 mod config;
 mod db;
 mod domain;
@@ -39,6 +40,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/lunch/{id}/edit", get(route::edit_lunch))
         .route("/lunch/{id}/delete", post(route::delete_lunch))
         .route("/dishes/refresh", post(route::refresh_dishes))
+        .route("/api/lunches/week", get(api::lunches_week))
         .with_state(state);
 
     let address = SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.port));
